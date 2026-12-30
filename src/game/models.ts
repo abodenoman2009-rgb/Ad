@@ -689,7 +689,143 @@ export function buildYemeniBuilding(
     group.add(shaft, balc, cap, spire);
   }
 
+  // === ARTICULATED 3D YEMENI ARCHITECTURAL DEPTH (NO FLAT BOXES) ===
+  const stoneTrimMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(def.stoneBaseColor).offsetHSL(0, 0, 0.06),
+    roughness: 0.9,
+    metalness: 0.04,
+  });
+  const corniceMat = new THREE.MeshStandardMaterial({
+    color: 0xd4ccbd,
+    roughness: 0.84,
+    metalness: 0.02,
+  });
+  const steelFrameMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4044,
+    roughness: 0.55,
+    metalness: 0.65,
+  });
+
+  // 1. Projecting basalt corner pilasters running full building height
+  const pilW = 0.68;
+  const pilGeo = new THREE.BoxGeometry(pilW, totalH + 0.15, pilW);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const pil = new THREE.Mesh(pilGeo, stoneTrimMat);
+      pil.position.set(sx * (def.width * 0.5 - 0.14), totalH * 0.5, sz * (def.depth * 0.5 - 0.14));
+      pil.castShadow = !isSoftwareGl;
+      group.add(pil);
+    }
+  }
+
+  // 2. Floor-by-floor projecting horizontal concrete slab cornices & drip ledges
+  for (let f = 1; f <= def.floors; f++) {
+    const slabY = f * def.floorHeight;
+    const isTop = f === def.floors;
+    const overhang = isTop ? 0.58 : 0.34;
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(def.width + overhang * 2, isTop ? 0.34 : 0.22, def.depth + overhang * 2),
+      corniceMat,
+    );
+    slab.position.y = slabY;
+    group.add(slab);
+  }
+
+  // 3. Ground-floor physical stone arcade columns framing commercial shops
+  if (def.kind !== 'mosque') {
+    const colCount = Math.max(3, Math.floor(def.width / 4.4));
+    const colGeo = new THREE.BoxGeometry(0.56, def.floorHeight, 0.58);
+    for (let i = 0; i < colCount; i++) {
+      const cx = -def.width * 0.5 + 0.45 + (i / (colCount - 1)) * (def.width - 0.9);
+      const colF = new THREE.Mesh(colGeo, stoneTrimMat);
+      colF.position.set(cx, def.floorHeight * 0.5, def.depth * 0.5 + 0.16);
+      group.add(colF);
+    }
+  }
+
+  // 4. Rooftop stair-access penthouse tower (غرفة الدرج) & satellite dish
+  if (def.kind !== 'mosque' && def.floors >= 2) {
+    const hash = Math.abs(Math.round(def.x * 7 + def.z * 13));
+    const phW = 3.2 + (hash % 3) * 0.6;
+    const phD = 3.0 + (hash % 2) * 0.8;
+    const phH = 2.65;
+    const phMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(def.wallColor).offsetHSL(0, 0, -0.04), roughness: 0.88 });
+    const penthouse = new THREE.Mesh(new THREE.BoxGeometry(phW, phH, phD), phMat);
+    const phX = (hash % 2 === 0 ? -1 : 1) * (def.width * 0.22);
+    const phZ = -def.depth * 0.18;
+    penthouse.position.set(phX, totalH + phH * 0.5, phZ);
+    const phRoof = new THREE.Mesh(new THREE.BoxGeometry(phW + 0.45, 0.24, phD + 0.45), corniceMat);
+    phRoof.position.set(phX, totalH + phH + 0.12, phZ);
+    const phDoor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.9, 0.12), steelFrameMat);
+    phDoor.position.set(phX, totalH + 0.95, phZ + phD * 0.5 + 0.04);
+    group.add(penthouse, phRoof, phDoor);
+
+    // Classic Yemeni rooftop satellite dish on steel mast
+    const dishMast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.2, 6), steelFrameMat);
+    dishMast.position.set(phX + 1.6, totalH + phH + 0.6, phZ);
+    const dish = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.12, 0.22, 12),
+      new THREE.MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.42, metalness: 0.35 }),
+    );
+    dish.position.set(phX + 1.6, totalH + phH + 1.25, phZ);
+    dish.rotation.set(0.85, 0.5, 0);
+    group.add(dishMast, dish);
+  }
+
+  // 5. Exterior split AC condenser units & projecting balconies with steel railings
+  if (def.floors >= 3 && def.kind !== 'mosque') {
+    const acMat = new THREE.MeshStandardMaterial({ color: 0xc5c1b8, roughness: 0.68, metalness: 0.22 });
+    const fanMat = new THREE.MeshStandardMaterial({ color: 0x26292c, roughness: 0.6 });
+    const balcMat = new THREE.MeshStandardMaterial({ color: 0xbcb4a6, roughness: 0.86 });
+    for (let f = 1; f < Math.min(def.floors, 4); f++) {
+      const y = f * def.floorHeight + 1.15;
+      const ac = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.56, 0.38), acMat);
+      ac.position.set(def.width * 0.33, y, def.depth * 0.5 + 0.22);
+      const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10), fanMat);
+      fan.rotation.x = Math.PI / 2;
+      fan.position.set(def.width * 0.33 - 0.14, y, def.depth * 0.5 + 0.41);
+      group.add(ac, fan);
+
+      if (f === 2 || (f === 3 && def.floors >= 5)) {
+        const side = f === 2 ? -1 : 1;
+        const balcW = Math.min(def.width * 0.36, 4.8);
+        const bx = side * def.width * 0.18;
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(balcW, 0.24, 1.28), balcMat);
+        slab.position.set(bx, f * def.floorHeight + 0.12, def.depth * 0.5 + 0.62);
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(balcW, 0.08, 0.08), steelFrameMat);
+        topRail.position.set(bx, f * def.floorHeight + 1.05, def.depth * 0.5 + 1.2);
+        const glassGuard = new THREE.Mesh(
+          new THREE.BoxGeometry(balcW - 0.2, 0.72, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x3b484d, roughness: 0.25, metalness: 0.4, transparent: true, opacity: 0.75 }),
+        );
+        glassGuard.position.set(bx, f * def.floorHeight + 0.64, def.depth * 0.5 + 1.18);
+        group.add(slab, topRail, glassGuard);
+      }
+    }
+  }
+
   return { group, windowMaterials };
+}
+
+/** Build an authentic Yemeni roadside concrete electrical utility pole with crossarm & insulators */
+export function buildUtilityPoleMesh(): THREE.Group {
+  const g = new THREE.Group();
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x87837b, roughness: 0.92 });
+  const armMat = new THREE.MeshStandardMaterial({ color: 0x45413c, roughness: 0.72, metalness: 0.35 });
+  const insMat = new THREE.MeshStandardMaterial({ color: 0xc8c3ba, roughness: 0.35 });
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 9.2, 8), concreteMat);
+  pole.position.y = 4.6;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.16), armMat);
+  arm.position.y = 8.4;
+  g.add(pole, arm);
+
+  for (const ix of [-0.95, 0, 0.95]) {
+    const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.22, 8), insMat);
+    ins.position.set(ix, 8.6, 0);
+    g.add(ins);
+  }
+  return g;
 }
 
 /** Build an authentic multi-part highland Ibb tree (trunk + clustered canopy) */

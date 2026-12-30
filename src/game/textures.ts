@@ -74,13 +74,32 @@ export function createSharedTextures(renderer: THREE.WebGLRenderer): SharedTextu
   }
   // Subtle tire wear & dusty Yemeni road edge patina
   const wearGrad = aCtx.createLinearGradient(0, 0, 256, 0);
-  wearGrad.addColorStop(0, 'rgba(135,120,98,0.16)');
-  wearGrad.addColorStop(0.25, 'rgba(20,22,24,0.18)');
-  wearGrad.addColorStop(0.5, 'rgba(110,104,95,0.08)');
-  wearGrad.addColorStop(0.75, 'rgba(20,22,24,0.18)');
-  wearGrad.addColorStop(1, 'rgba(135,120,98,0.16)');
+  wearGrad.addColorStop(0, 'rgba(135,120,98,0.22)');
+  wearGrad.addColorStop(0.22, 'rgba(18,20,22,0.24)');
+  wearGrad.addColorStop(0.5, 'rgba(98,92,84,0.1)');
+  wearGrad.addColorStop(0.78, 'rgba(18,20,22,0.24)');
+  wearGrad.addColorStop(1, 'rgba(135,120,98,0.22)');
   aCtx.fillStyle = wearGrad;
   aCtx.fillRect(0, 0, 256, 256);
+
+  // Subtle asphalt repair patches & hairline tar cracks
+  aCtx.fillStyle = 'rgba(22, 24, 26, 0.25)';
+  aCtx.fillRect(36, 48, 52, 74);
+  aCtx.fillRect(168, 152, 44, 58);
+  aCtx.strokeStyle = 'rgba(18, 19, 20, 0.45)';
+  aCtx.lineWidth = 1.2;
+  for (let c = 0; c < 5; c++) {
+    let cx = rand() * 256;
+    let cy = rand() * 256;
+    aCtx.beginPath();
+    aCtx.moveTo(cx, cy);
+    for (let k = 0; k < 6; k++) {
+      cx += (rand() - 0.5) * 28;
+      cy += rand() * 18;
+      aCtx.lineTo(cx, cy);
+    }
+    aCtx.stroke();
+  }
 
   const asphaltMap = track(configureTexture(aCan, true, aniso, 1, 6));
   const asphaltBump = track(configureTexture(abCan, false, aniso, 1, 6));
@@ -222,38 +241,61 @@ export function createYemeniFacadeTexture(
   eCtx.fillStyle = '#000000';
   eCtx.fillRect(0, 0, w, h);
 
+  // Realistic weathered plaster mottling & vertical rainwater streaks (classic Ibb highland climate)
+  let fSeed = wallColor.charCodeAt(1) * 131 + floors * 17;
+  const fRand = () => {
+    fSeed = (fSeed * 1664525 + 1013904223) >>> 0;
+    return fSeed / 4294967296;
+  };
+  for (let i = 0; i < 420; i++) {
+    const px = fRand() * w;
+    const py = fRand() * h;
+    ctx.fillStyle = fRand() > 0.5 ? 'rgba(65,54,42,0.045)' : 'rgba(240,234,220,0.04)';
+    ctx.fillRect(px, py, 6 + fRand() * 18, 4 + fRand() * 12);
+  }
+  for (let s = 0; s < 14; s++) {
+    const sx = fRand() * w;
+    const sg = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+    sg.addColorStop(0, 'rgba(42,38,32,0.14)');
+    sg.addColorStop(1, 'rgba(42,38,32,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx, 0, 4 + fRand() * 10, h * 0.45);
+  }
+
   const floorPx = h / floors;
 
-  // Ground floor stone arcade + rolled metal shutters
+  // Ground floor cut Yemeni basalt stone arcade + weathered rolling shutters
   ctx.fillStyle = stoneColor;
   ctx.fillRect(0, h - floorPx, w, floorPx);
-  // Subtle masonry joints
-  ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-  ctx.lineWidth = 2;
-  for (let y = h - floorPx; y < h; y += 22) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
+  for (let rowY = h - floorPx; rowY < h; rowY += 20) {
+    for (let sx = 0; sx < w; sx += 44) {
+      const off = (Math.floor(rowY / 20) % 2) * 22;
+      const shade = 62 + Math.floor((fRand() - 0.5) * 22);
+      ctx.fillStyle = `rgb(${shade + 4},${shade + 2},${shade - 3})`;
+      ctx.fillRect(sx - off + 1, rowY + 1, 42, 18);
+    }
   }
+  ctx.strokeStyle = 'rgba(0,0,0,0.34)';
+  ctx.lineWidth = 2;
   const bays = 4;
   const bayW = w / bays;
   for (let i = 0; i < bays; i++) {
-    const bx = i * bayW + 16;
-    const bw = bayW - 32;
-    const by = h - floorPx + 24;
-    const bh = floorPx - 24;
-    ctx.fillStyle = i % 2 === 0 ? '#2b3135' : '#3d3935';
+    const bx = i * bayW + 14;
+    const bw = bayW - 28;
+    const by = h - floorPx + 22;
+    const bh = floorPx - 22;
+    ctx.fillStyle = i % 2 === 0 ? '#23272a' : '#2f2d29';
     ctx.fillRect(bx, by, bw, bh);
-    // Warm shop interior glow on some bays at night
+    // Subtle dark recessed top header lintel
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(bx - 2, by, bw + 4, 8);
     if (i === 1 || i === 2) {
       eCtx.fillStyle = '#ffcb74';
       eCtx.fillRect(bx + 6, by + 10, bw - 12, bh - 12);
     }
-    // Horizontal rolling shutter lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-    ctx.lineWidth = 1.5;
-    for (let sy = by + 8; sy < h; sy += 8) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1.2;
+    for (let sy = by + 10; sy < h; sy += 7) {
       ctx.beginPath();
       ctx.moveTo(bx, sy);
       ctx.lineTo(bx + bw, sy);
@@ -261,68 +303,79 @@ export function createYemeniFacadeTexture(
     }
   }
 
-  // Upper stories with classic white Yemeni gypsum friezes & qamariya arched windows
+  // Upper stories with restrained Yemeni stone/gypsum lintels & authentic muted qamariya glass
   const winCols = 4;
   for (let f = 1; f < floors; f++) {
     const fy = h - (f + 1) * floorPx;
-    // White gypsum horizontal decorative belt (حزام الجص اليمني)
-    ctx.fillStyle = '#efe9dc';
-    ctx.fillRect(0, fy, w, 10);
-    ctx.fillStyle = 'rgba(80,68,54,0.2)';
-    for (let dx = 0; dx < w; dx += 20) {
-      ctx.beginPath();
-      ctx.moveTo(dx, fy + 10);
-      ctx.lineTo(dx + 10, fy + 18);
-      ctx.lineTo(dx + 20, fy + 10);
-      ctx.fill();
-    }
+    // Weathered concrete floor slab belt course
+    ctx.fillStyle = '#d6cfc2';
+    ctx.fillRect(0, fy, w, 9);
+    ctx.fillStyle = 'rgba(40,34,28,0.18)';
+    ctx.fillRect(0, fy + 9, w, 3);
 
     for (let c = 0; c < winCols; c++) {
       const cx = (c + 0.5) * (w / winCols);
-      const ww = 54;
+      const ww = 52;
       const wh = Math.min(58, floorPx * 0.52);
       const wy = fy + floorPx * 0.36;
 
-      // White gypsum surround frame
-      ctx.fillStyle = '#f2ece0';
-      ctx.fillRect(cx - ww / 2 - 6, wy - 6, ww + 12, wh + 10);
+      // Recessed muted limestone surround frame
+      ctx.fillStyle = '#dcd5c6';
+      ctx.fillRect(cx - ww / 2 - 5, wy - 5, ww + 10, wh + 9);
 
-      // Arched qamariya fanlight above window
+      // Subtle muted arched qamariya transom (non-cartoon authentic tones!)
       ctx.beginPath();
-      ctx.arc(cx, wy - 6, ww / 2 + 6, Math.PI, 0);
-      ctx.fillStyle = '#f2ece0';
+      ctx.arc(cx, wy - 5, ww / 2 + 5, Math.PI, 0);
+      ctx.fillStyle = '#dcd5c6';
       ctx.fill();
 
-      // Colored stained glass qamariya arc
       ctx.beginPath();
-      ctx.arc(cx, wy - 6, ww / 2, Math.PI, 0);
-      ctx.fillStyle = (f + c) % 2 === 0 ? '#2b5f7a' : '#7b332f';
+      ctx.arc(cx, wy - 5, ww / 2 - 1, Math.PI, 0);
+      ctx.fillStyle = '#2c353a';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(cx, wy - 6, ww / 3, Math.PI, 0);
-      ctx.fillStyle = '#e0a938';
+      ctx.arc(cx, wy - 5, ww / 2 - 5, Math.PI, 0);
+      ctx.fillStyle = (f + c) % 2 === 0 ? '#3e5359' : '#57433c';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, wy - 5, ww / 4, Math.PI, 0);
+      ctx.fillStyle = '#8b744c';
       ctx.fill();
 
-      // Dark glass panes
-      ctx.fillStyle = '#1f2b32';
+      // Deep dark reflective architectural glass + thin aluminum mullions
+      ctx.fillStyle = '#192227';
       ctx.fillRect(cx - ww / 2, wy, ww, wh);
-      ctx.strokeStyle = '#d8d0c0';
-      ctx.lineWidth = 3;
+      // Faint diagonal sky reflection sheen
+      ctx.fillStyle = 'rgba(130,155,170,0.09)';
+      ctx.beginPath();
+      ctx.moveTo(cx - ww / 2, wy);
+      ctx.lineTo(cx, wy);
+      ctx.lineTo(cx - ww / 2, wy + wh * 0.7);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#6c7072';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(cx, wy);
       ctx.lineTo(cx, wy + wh);
-      ctx.moveTo(cx - ww / 2, wy + wh * 0.5);
-      ctx.lineTo(cx + ww / 2, wy + wh * 0.5);
+      ctx.moveTo(cx - ww / 2, wy + wh * 0.55);
+      ctx.lineTo(cx + ww / 2, wy + wh * 0.55);
       ctx.stroke();
 
-      // Deterministic lit windows at night
+      // Window sill shadow ledge
+      ctx.fillStyle = '#b4ab9c';
+      ctx.fillRect(cx - ww / 2 - 6, wy + wh, ww + 12, 5);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(cx - ww / 2 - 5, wy + wh + 5, ww + 10, 4);
+
       const lit = (f * 7 + c * 3 + Math.round(wallColor.charCodeAt(1))) % 5 < 2;
       if (lit) {
         eCtx.fillStyle = (f + c) % 2 === 0 ? '#ffcf7d' : '#ffdf9e';
         eCtx.fillRect(cx - ww / 2 + 3, wy + 3, ww - 6, wh - 6);
         eCtx.beginPath();
-        eCtx.arc(cx, wy - 6, ww / 2 - 2, Math.PI, 0);
-        eCtx.fillStyle = '#e89d3e';
+        eCtx.arc(cx, wy - 5, ww / 2 - 3, Math.PI, 0);
+        eCtx.fillStyle = '#c88c46';
         eCtx.fill();
       }
     }

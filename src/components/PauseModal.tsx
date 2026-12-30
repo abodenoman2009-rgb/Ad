@@ -55,6 +55,16 @@ export function PauseModal({
           </div>
         </div>
 
+        <div className="rounded-lg bg-[#17211d] border border-white/10 px-3 py-2 mb-4 text-right text-[11px] leading-relaxed text-[#bfb8a8]">
+          <div className="font-bold text-[#e5b044] mb-0.5">حالة المراجع الجغرافية (13.9°N, 44.1°E)</div>
+          <div>
+            موثق: محور مثلث المواصلات · شارع تعز · الخط الدائري / خط ميتم · طريق العدين.
+          </div>
+          <div className="text-[#9fa399]">
+            يتطلب تصوير ميداني: أسماء المحلات الفردية واللافتات وأدق قياسات الواجهات.
+          </div>
+        </div>
+
         <div className="text-right mb-5">
           <div className="text-xs font-medium text-[#b9b2a2] mb-2">تغيير السيارة</div>
           <div className="grid grid-cols-2 gap-1.5">

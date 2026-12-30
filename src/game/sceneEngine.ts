@@ -24,6 +24,7 @@ import {
   buildStreetLightMesh,
   buildTrafficLightMesh,
   buildTreeMesh,
+  buildUtilityPoleMesh,
   buildVehicleMesh,
   buildYemeniBuilding,
   VehicleRig,
@@ -120,6 +121,7 @@ export class YemenCityEngine {
   private fog: THREE.FogExp2;
 
   private asphaltMat!: THREE.MeshStandardMaterial;
+  private skyMat!: THREE.ShaderMaterial;
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
   private lampBulbMaterials: THREE.MeshStandardMaterial[] = [];
   private trafficLights: Array<{
@@ -220,7 +222,7 @@ export class YemenCityEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -334,40 +336,93 @@ export class YemenCityEngine {
     urbanPad.receiveShadow = !this.isSoftwareGl;
     this.scene.add(urbanPad);
 
-    // Surrounding undulating emerald-green terraced mountains of Ibb (جبل بعدان east, جبل ربي west)
+    // Procedural atmospheric Sky Dome (horizon haze -> highland azure zenith)
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x5b9cd4) },
+        horizonColor: { value: new THREE.Color(0xc5dce8) },
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 horizonColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          float t = smoothstep(-0.02, 0.55, max(0.0, h));
+          gl_FragColor = vec4(mix(horizonColor, topColor, t), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(540, 24, 16), this.skyMat);
+    this.scene.add(skyDome);
+
+    // Surrounding terraced emerald-green mountains of Ibb (جبل بعدان east, جبل ربي west)
     const hillMats = [
-      new THREE.MeshStandardMaterial({ color: 0x35532c, roughness: 0.96 }),
-      new THREE.MeshStandardMaterial({ color: 0x456835, roughness: 0.95 }),
-      new THREE.MeshStandardMaterial({ color: 0x52753d, roughness: 0.94 }),
+      new THREE.MeshStandardMaterial({ color: 0x37522e, roughness: 0.96 }),
+      new THREE.MeshStandardMaterial({ color: 0x456336, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: 0x4f6d3c, roughness: 0.94 }),
     ];
+    const terraceWallMat = new THREE.MeshStandardMaterial({ color: 0x6f685c, roughness: 0.95 });
     const ridgeCount = 22;
     for (let i = 0; i < ridgeCount; i++) {
       const angle = (i / ridgeCount) * Math.PI * 2;
-      const dist = MOUNTAIN_INNER_RADIUS + 68 + (i % 3) * 34;
-      const height = 34 + ((i * 17) % 34);
-      const radius = 92 + ((i * 23) % 44);
+      const dist = MOUNTAIN_INNER_RADIUS + 108 + (i % 3) * 32;
+      const height = 42 + ((i * 17) % 36);
+      const radius = 84 + ((i * 23) % 36);
+      const hillGroup = new THREE.Group();
+      hillGroup.position.set(Math.cos(angle) * dist, -6, Math.sin(angle) * dist);
+      hillGroup.rotation.y = -angle;
+
       const hill = new THREE.Mesh(
         new THREE.SphereGeometry(radius, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
         hillMats[i % hillMats.length],
       );
-      hill.position.set(Math.cos(angle) * dist, -6, Math.sin(angle) * dist);
-      hill.scale.set(1.35, height / radius, 0.92);
-      hill.rotation.y = angle;
-      this.scene.add(hill);
+      hill.scale.set(0.92, height / radius, 1.38);
+      hillGroup.add(hill);
+
+      // Subtle Yemeni agricultural stone terrace rings hugging lower-mid slopes
+      if (i % 2 === 0) {
+        for (let lv = 1; lv <= 3; lv++) {
+          const theta = 0.28 + lv * 0.18;
+          const rUnit = radius * Math.cos(theta) * 0.996;
+          const yRing = Math.sin(theta) * height;
+          const wall = new THREE.Mesh(
+            new THREE.TorusGeometry(rUnit, 0.72, 5, 28),
+            terraceWallMat,
+          );
+          wall.rotation.x = Math.PI / 2;
+          wall.scale.set(0.92, 1.38, 1.1);
+          wall.position.y = yRing;
+          hillGroup.add(wall);
+        }
+      }
+      this.scene.add(hillGroup);
     }
     // Outer soft distant highland silhouette ring for panoramic depth
     for (let i = 0; i < 16; i++) {
       const angle = (i / 16) * Math.PI * 2 + 0.2;
-      const dist = 310 + (i % 2) * 38;
-      const h = 58 + ((i * 13) % 36);
-      const r = 135;
+      const dist = 335 + (i % 2) * 38;
+      const h = 66 + ((i * 13) % 36);
+      const r = 138;
       const farHill = new THREE.Mesh(
         new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
         hillMats[(i + 1) % hillMats.length],
       );
       farHill.position.set(Math.cos(angle) * dist, -10, Math.sin(angle) * dist);
-      farHill.scale.set(1.45, h / r, 0.88);
-      farHill.rotation.y = angle;
+      farHill.scale.set(0.88, h / r, 1.45);
+      farHill.rotation.y = -angle;
       this.scene.add(farHill);
     }
   }
@@ -687,6 +742,133 @@ export class YemenCityEngine {
       tree.position.set(tx, 0, tz);
       this.scene.add(tree);
     }
+
+    // Authentic Yemeni electrical utility poles + overhead sagging catenary cables
+    const cableMat = new THREE.LineBasicMaterial({ color: 0x1a1c1d });
+    const poleRows: Array<{ points: Array<[number, number]>; rotY: number }> = [
+      {
+        points: [
+          [11.8, 36],
+          [11.8, 62],
+          [11.8, 88],
+          [11.8, 112],
+        ],
+        rotY: Math.PI / 2,
+      },
+      {
+        points: [
+          [-11.8, 36],
+          [-11.8, 64],
+          [-11.8, 92],
+        ],
+        rotY: Math.PI / 2,
+      },
+      {
+        points: [
+          [32, 32.2],
+          [60, 32.2],
+          [88, 32.2],
+        ],
+        rotY: 0,
+      },
+      {
+        points: [
+          [-32, 32.2],
+          [-60, 32.2],
+          [-88, 32.2],
+        ],
+        rotY: 0,
+      },
+    ];
+    for (const row of poleRows) {
+      for (const [px, pz] of row.points) {
+        const pole = buildUtilityPoleMesh();
+        pole.position.set(px, 0, pz);
+        pole.rotation.y = row.rotY;
+        this.scene.add(pole);
+      }
+      for (let i = 0; i < row.points.length - 1; i++) {
+        const [x1, z1] = row.points[i];
+        const [x2, z2] = row.points[i + 1];
+        for (const offset of [-0.85, 0.85]) {
+          const pts: THREE.Vector3[] = [];
+          const ox = row.rotY === 0 ? 0 : offset;
+          const oz = row.rotY === 0 ? offset : 0;
+          for (let s = 0; s <= 10; s++) {
+            const t = s / 10;
+            const sag = Math.sin(t * Math.PI) * 1.15;
+            pts.push(new THREE.Vector3(x1 + (x2 - x1) * t + ox, 8.55 - sag, z1 + (z2 - z1) * t + oz));
+          }
+          const cableGeo = new THREE.BufferGeometry().setFromPoints(pts);
+          this.scene.add(new THREE.Line(cableGeo, cableMat));
+        }
+      }
+    }
+
+    // Roadside stormwater drainage grates along Taiz Street curbs (Ibb rainy highland drainage)
+    const grateMat = new THREE.MeshStandardMaterial({ color: 0x26292b, roughness: 0.7, metalness: 0.65 });
+    const grateGeo = new THREE.BoxGeometry(0.62, 0.04, 1.3);
+    for (let z = 34; z <= 98; z += 16) {
+      for (const gx of [-8.4, 8.4]) {
+        const grate = new THREE.Mesh(grateGeo, grateMat);
+        grate.position.set(gx, 0.03, z);
+        this.scene.add(grate);
+      }
+    }
+
+    // Concrete roadside bollards framing the pedestrian crossing corners
+    const bollardMat = new THREE.MeshStandardMaterial({ color: 0xbcb6aa, roughness: 0.88 });
+    const bollardCap = new THREE.MeshStandardMaterial({ color: 0xa63a30, roughness: 0.65 });
+    const bollardSpots: Array<[number, number]> = [
+      [10.2, 34.5],
+      [10.2, 36.8],
+      [-10.2, 34.5],
+      [-10.2, 36.8],
+      [25.5, 31.2],
+      [-25.5, 31.2],
+    ];
+    for (const [bx, bz] of bollardSpots) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.82, 8), bollardMat);
+      b.position.set(bx, 0.56, bz);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.16, 8), bollardCap);
+      cap.position.set(bx, 0.92, bz);
+      this.scene.add(b, cap);
+    }
+
+    // Concrete roadside Jersey barriers lining the outer Ring Road embankments
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xa6a197, roughness: 0.92 });
+    const barrierGeo = new THREE.BoxGeometry(0.65, 0.95, 5.2);
+    const outerSegs = ROAD_SEGMENTS.filter((s) => s.id.startsWith('outer-'));
+    for (const seg of outerSegs) {
+      const dx = seg.to.x - seg.from.x;
+      const dz = seg.to.z - seg.from.z;
+      const len = Math.hypot(dx, dz);
+      const ang = Math.atan2(dx, dz);
+      const nx = -dz / len;
+      const nz = dx / len;
+      for (let dist = 16; dist < len - 16; dist += 12) {
+        const bx = seg.from.x + (dx * dist) / len + nx * (seg.width * 0.5 + 1.0);
+        const bz = seg.from.z + (dz * dist) / len + nz * (seg.width * 0.5 + 1.0);
+        const b = new THREE.Mesh(barrierGeo, barrierMat);
+        b.position.set(bx, 0.45, bz);
+        b.rotation.y = ang;
+        this.scene.add(b);
+      }
+    }
+
+    // Parked Yemeni vehicles outside commercial shops (parking realism)
+    const parkedCars: Array<{ kind: VehicleId; x: number; z: number; rotY: number }> = [
+      { kind: 'camry', x: 14.5, z: 54, rotY: 0 },
+      { kind: 'corolla', x: -14.5, z: 72, rotY: Math.PI },
+      { kind: 'hilux', x: 52, z: 33, rotY: Math.PI / 2 },
+      { kind: 'taxi', x: -64, z: 33, rotY: -Math.PI / 2 },
+    ];
+    for (const pc of parkedCars) {
+      const pRig = buildVehicleMesh(VEHICLE_SPECS[pc.kind], this.textures, this.isSoftwareGl, false);
+      pRig.root.position.set(pc.x, 0, pc.z);
+      pRig.root.rotation.y = pc.rotY;
+      this.scene.add(pRig.root);
+    }
   }
 
   private initParticles(): void {
@@ -791,6 +973,7 @@ export class YemenCityEngine {
       { kind: 'dabbab', loopIdx: 2, segIdx: 1, t: 0.4 },
       { kind: 'taxi', loopIdx: 2, segIdx: 3, t: 0.15 },
       { kind: 'saloon', loopIdx: 3, segIdx: 1, t: 0.6 },
+      { kind: 'camry', loopIdx: 1, segIdx: 1, t: 0.55 },
       { kind: 'hilux', loopIdx: 3, segIdx: 4, t: 0.35 },
       { kind: 'corolla', loopIdx: 4, segIdx: 1, t: 0.25 },
       { kind: 'taxi', loopIdx: 4, segIdx: 5, t: 0.5 },
@@ -925,6 +1108,19 @@ export class YemenCityEngine {
     }
 
     (this.scene.background as THREE.Color).setHex(skyColor);
+    if (this.skyMat) {
+      this.skyMat.uniforms.horizonColor.value.setHex(fogColor);
+      const topHex = isNight
+        ? 0x0b1628
+        : isSunset
+          ? 0x4b5c82
+          : this.weather === 'rain'
+            ? 0x5c707d
+            : this.weather === 'fog'
+              ? 0x99aeb5
+              : 0x5b9cd4;
+      this.skyMat.uniforms.topColor.value.setHex(topHex);
+    }
     this.fog.color.setHex(fogColor);
     this.fog.density = fogDensity;
     this.sunLight.intensity = sunIntensity;

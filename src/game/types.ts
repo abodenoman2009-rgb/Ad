@@ -3,6 +3,7 @@ export type GameState = 'title' | 'playing' | 'paused';
 export type VehicleId =
   | 'hilux'
   | 'landcruiser'
+  | 'camry'
   | 'saloon'
   | 'corolla'
   | 'taxi'
@@ -155,4 +156,5 @@ export interface BuildingDef {
   hasSolar?: boolean;
   hasTanks?: boolean;
   hasMinaret?: boolean;
+  verificationStatus?: 'verified_landmark' | 'needs_photo';
 }

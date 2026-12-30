@@ -71,8 +71,9 @@ test('triangle island and traffic loops are properly defined', () => {
   assert.equal(isNearFuelStation(FUEL_STATION_ZONE.x, FUEL_STATION_ZONE.z), true);
 });
 
-test('all 6 Yemeni vehicles have valid physics specifications', () => {
-  assert.equal(VEHICLE_ORDER.length, 6);
+test('all 7 Yemeni vehicles have valid physics specifications including Camry', () => {
+  assert.equal(VEHICLE_ORDER.length, 7);
+  assert.ok(VEHICLE_SPECS.camry, 'Toyota Camry must be present');
   for (const id of VEHICLE_ORDER) {
     const spec = VEHICLE_SPECS[id];
     assert.ok(spec.maxSpeedKmh >= 100);
