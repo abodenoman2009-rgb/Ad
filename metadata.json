@@ -1,0 +1,6 @@
+{
+  "name": "Yemen City Drive – مثلث المواصلات إب",
+  "description": "محاكي قيادة سيارات ثلاثي الأبعاد داخل مثلث المواصلات في محافظة إب، اليمن.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
